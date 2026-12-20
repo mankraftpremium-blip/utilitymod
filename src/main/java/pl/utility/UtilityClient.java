@@ -3,6 +3,7 @@ package pl.utility;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -22,6 +23,7 @@ public class UtilityClient implements ClientModInitializer {
             }
         });
 
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(Tracers::render);
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(Overlay::capture);
+        HudRenderCallback.EVENT.register(Overlay::render);
     }
 }
