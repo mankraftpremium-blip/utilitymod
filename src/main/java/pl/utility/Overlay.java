@@ -111,7 +111,8 @@ public class Overlay {
         if (Config.espPlayer) {
             for (PlayerEntity p : players) {
                 Vec3d off = p.getLerpedPos(tickDelta).subtract(p.getPos());
-                boxEsp(ctx, p.getBoundingBox().offset(off), sw, sh, Config.espPlayerColor, Config.espPlayerAlpha, 0);
+                if (Config.espPlayer3d) boxEsp3d(ctx, p.getBoundingBox().offset(off), sw, sh, Config.espPlayerColor, Config.espPlayerAlpha);
+                else boxEsp(ctx, p.getBoundingBox().offset(off), sw, sh, Config.espPlayerColor, Config.espPlayerAlpha, 0);
             }
         }
 
@@ -119,7 +120,8 @@ public class Overlay {
             for (Entity e : mc.world.getEntities()) {
                 if (e instanceof ItemEntity ie && ie.squaredDistanceTo(mc.player) < 128 * 128) {
                     Vec3d off = ie.getLerpedPos(tickDelta).subtract(ie.getPos());
-                    boxEsp(ctx, ie.getBoundingBox().offset(off), sw, sh, Config.espItemColor, Config.espItemAlpha, 6);
+                    if (Config.espItem3d) boxEsp3d(ctx, ie.getBoundingBox().offset(off), sw, sh, Config.espItemColor, Config.espItemAlpha);
+                    else boxEsp(ctx, ie.getBoundingBox().offset(off), sw, sh, Config.espItemColor, Config.espItemAlpha, 6);
                 }
             }
         }
@@ -143,18 +145,12 @@ public class Overlay {
         }
 
         if (Config.pearlTraj) {
-            if (mc.player.getMainHandStack().isOf(Items.ENDER_PEARL) || mc.player.getOffHandStack().isOf(Items.ENDER_PEARL)) {
-                Vec3d dir = mc.player.getRotationVec(tickDelta);
-                Vec3d start = mc.player.getCameraPosVec(tickDelta).subtract(0, 0.1, 0);
-                Vec3d pv = mc.player.getVelocity();
-                Vec3d vel = dir.multiply(1.5).add(pv.x, mc.player.isOnGround() ? 0 : pv.y, pv.z);
-                drawPath(ctx, mc, simulate(mc, start, vel), sw, sh, 0xFF55FFFF, mc.player.getName().getString());
-            }
             for (Entity e : mc.world.getEntities()) {
                 if (e instanceof EnderPearlEntity pearl) {
                     Entity owner = pearl.getOwner();
                     String nick = owner != null ? owner.getName().getString() : null;
-                    drawPath(ctx, mc, simulate(mc, e.getPos(), e.getVelocity()), sw, sh, 0xFFFF55FF, nick);
+                    int col = owner == mc.player ? 0xFF55FFFF : 0xFFFF55FF;
+                    drawPath(ctx, mc, simulate(mc, e.getPos(), e.getVelocity()), sw, sh, col, nick);
                 }
             }
         }
@@ -196,13 +192,36 @@ public class Overlay {
     /** Gladka linia trajektorii + marker miejsca ladowania z nickiem gracza i czasem lotu. */
     private static void drawPath(DrawContext ctx, MinecraftClient mc, java.util.List<Vec3d> pts,
                                  int sw, int sh, int color, String nick) {
+        // rzutujemy punkty i pomijamy te zbyt blisko siebie (krotkie odcinki robily przerwy w linii)
+        java.util.List<double[]> line = new ArrayList<>();
         double[] prev = null;
         for (Vec3d pt : pts) {
             double[] s = project(pt, sw, sh);
-            if (prev != null && prev[4] == 1 && s[4] == 1) drawLine(ctx, prev[0], prev[1], s[0], s[1], color, 2);
+            if (s[4] != 1) { prev = null; continue; }
+            if (prev == null) {
+                line.add(s);
+            } else if (Math.hypot(s[0] - prev[0], s[1] - prev[1]) >= 3) {
+                line.add(s);
+            } else {
+                continue;
+            }
             prev = s;
         }
-        if (prev == null || prev[4] != 1) return;
+        // ostatni punkt (miejsce ladowania) zawsze
+        double[] endPt = project(pts.get(pts.size() - 1), sw, sh);
+        if (endPt[4] != 1) return;
+        if (line.isEmpty() || line.get(line.size() - 1) != endPt) line.add(endPt);
+        prev = endPt;
+
+        // ciemny obrys pod spodem + jasna linia na wierzchu
+        int outline = 0x70000000;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 1; i < line.size(); i++) {
+                double[] a = line.get(i - 1), b = line.get(i);
+                if (pass == 0) drawLine(ctx, a[0], a[1], b[0], b[1], outline, 4);
+                else drawLine(ctx, a[0], a[1], b[0], b[1], color, 2);
+            }
+        }
 
         int ex = (int) prev[0], ey = (int) prev[1];
         // marker miejsca ladowania
@@ -240,6 +259,70 @@ public class Overlay {
         ctx.drawBorder(x1, y1, x2 - x1, y2 - y1, 0xFF000000 | (rgb & 0xFFFFFF));
     }
 
+    /** 3D box: wypelniona sylwetka (otoczka wypukla rzutowanych rogow) + 12 krawedzi. */
+    private static void boxEsp3d(DrawContext ctx, Box b, int sw, int sh, int rgb, int alphaPct) {
+        double[][] c = new double[8][];
+        for (int i = 0; i < 8; i++) {
+            Vec3d v = new Vec3d((i & 1) == 0 ? b.minX : b.maxX, (i & 2) == 0 ? b.minY : b.maxY, (i & 4) == 0 ? b.minZ : b.maxZ);
+            double[] s = project(v, sw, sh);
+            if (s[4] != 1) return;
+            c[i] = s;
+        }
+        int fill = ((alphaPct * 255 / 100) << 24) | (rgb & 0xFFFFFF);
+        int line = 0xFF000000 | (rgb & 0xFFFFFF);
+
+        // otoczka wypukla (monotone chain)
+        List<double[]> pts = new ArrayList<>();
+        for (double[] p : c) pts.add(new double[]{p[0], p[1]});
+        pts.sort(Comparator.<double[]>comparingDouble(p -> p[0]).thenComparingDouble(p -> p[1]));
+        List<double[]> hull = new ArrayList<>();
+        for (int pass = 0; pass < 2; pass++) {
+            int start = hull.size();
+            for (double[] p : pts) {
+                while (hull.size() >= start + 2 && cross(hull.get(hull.size() - 2), hull.get(hull.size() - 1), p) <= 0)
+                    hull.remove(hull.size() - 1);
+                hull.add(p);
+            }
+            hull.remove(hull.size() - 1);
+            java.util.Collections.reverse(pts);
+        }
+
+        // wypelnienie wierszami
+        double minY = 1e9, maxY = -1e9;
+        for (double[] p : hull) { minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
+        int y0 = Math.max(0, (int) Math.floor(minY)), y1 = Math.min(sh - 1, (int) Math.ceil(maxY));
+        for (int y = y0; y <= y1; y++) {
+            double yc = y + 0.5, lo = 1e9, hi = -1e9;
+            for (int i = 0; i < hull.size(); i++) {
+                double[] p = hull.get(i), q = hull.get((i + 1) % hull.size());
+                if ((p[1] <= yc && q[1] > yc) || (q[1] <= yc && p[1] > yc)) {
+                    double x = p[0] + (yc - p[1]) * (q[0] - p[0]) / (q[1] - p[1]);
+                    lo = Math.min(lo, x);
+                    hi = Math.max(hi, x);
+                }
+            }
+            if (hi < lo) continue;
+            int xa = Math.max(0, (int) lo), xb = Math.min(sw, (int) hi + 1);
+            if (xb > xa) ctx.fill(xa, y, xb, y + 1, fill);
+        }
+
+        // krawedzie: ciemny obrys pod spodem + wyrazna kolorowa linia, zeby box byl widoczny na wypelnieniu
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < 8; i++) {
+                for (int bit = 1; bit <= 4; bit <<= 1) {
+                    if ((i & bit) != 0) continue;
+                    double[] a = c[i], d = c[i | bit];
+                    if (pass == 0) drawLine(ctx, a[0], a[1], d[0], d[1], 0xB0000000, 4);
+                    else drawLine(ctx, a[0], a[1], d[0], d[1], line, 2);
+                }
+            }
+        }
+    }
+
+    private static double cross(double[] o, double[] a, double[] b) {
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    }
+
     private static void drawLine(DrawContext ctx, double x1, double y1, double x2, double y2, int color, int thickness) {
         double dx = x2 - x1, dy = y2 - y1;
         float len = (float) Math.hypot(dx, dy);
@@ -249,7 +332,7 @@ public class Overlay {
         m.translate(x1, y1, 0);
         m.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.atan2(dy, dx)));
         m.scale(1f, thickness * 0.5f, 1f);
-        ctx.fill(0, -1, (int) Math.ceil(len) + 1, 1, color);
+        ctx.fill(-1, -1, (int) Math.ceil(len) + 1, 1, color);
         m.pop();
     }
 

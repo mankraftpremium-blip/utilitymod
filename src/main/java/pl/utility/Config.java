@@ -22,13 +22,15 @@ public class Config {
     public static boolean hudRainbow = false;
     public static boolean hudShadow = true;
     public static float hudScale = 1.0f;
-    public static boolean hudPerModule = true;  // kazdy modul ma swoj kolor
+    public static int hudColorMode = 0;         // 0 = jeden kolor, 1 = kolory modulow, 2 = ryzyko bana
     public static boolean hudRight = false;     // wyrownanie do prawej
     // ustawienia modulow (prawy klik w menu)
     public static int tracersColor = 0xFFFFFF;
     public static int tracersThickness = 1;
     public static int espPlayerColor = 0xFF5555;
     public static int espPlayerAlpha = 35;   // % krycia wypelnienia
+    public static boolean espPlayer3d = false; // styl: 2D prostokat / 3D box
+    public static boolean espItem3d = true;
     public static int espItemColor = 0xFFFF55;
     public static int espItemAlpha = 35;
     public static int fastPlaceCooldown = 0; // opoznienie miedzy uzyciami w tickach (0-4, vanilla = 4)
@@ -55,6 +57,23 @@ public class Config {
 
     public static int moduleColor(String name) {
         return moduleColors.getOrDefault(name, 0xFFFFFF);
+    }
+
+    /** Ryzyko bana: 0 = niewykrywalny (zielony), 1 = ryzykowny (zolty), 2 = wykrywalny (czerwony). */
+    public static int banRisk(String name) {
+        return switch (name) {
+            case "NoPush", "FastPlace", "NoJumpDelay" -> 1;
+            case "Freecam" -> freecamCancelMove ? 2 : 0; // wiszenie w powietrzu widzi serwer
+            default -> 0;
+        };
+    }
+
+    public static int banColor(String name) {
+        return switch (banRisk(name)) {
+            case 2 -> 0xFF5555;
+            case 1 -> 0xFFFF55;
+            default -> 0x55FF55;
+        };
     }
 
     public static boolean isOn(String name) {

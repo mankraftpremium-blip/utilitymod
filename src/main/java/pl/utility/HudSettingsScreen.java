@@ -12,6 +12,7 @@ public class HudSettingsScreen extends Screen {
 
     private final Screen parent;
     private boolean dragging = false;
+    private ButtonWidget alignBtn;
 
     public HudSettingsScreen(Screen parent) {
         super(Text.literal("HUD settings"));
@@ -35,9 +36,9 @@ public class HudSettingsScreen extends Screen {
             b.setMessage(Text.literal("Color: " + colorName()));
         }).dimensions(xl, y, w, h).build());
 
-        addDrawableChild(ButtonWidget.builder(onOff("Per-module colors", Config.hudPerModule), b -> {
-            Config.hudPerModule = !Config.hudPerModule;
-            b.setMessage(onOff("Per-module colors", Config.hudPerModule));
+        addDrawableChild(ButtonWidget.builder(modeText(), b -> {
+            Config.hudColorMode = (Config.hudColorMode + 1) % 3;
+            b.setMessage(modeText());
         }).dimensions(xr, y, w, h).build());
 
         addDrawableChild(ButtonWidget.builder(onOff("Rainbow", Config.hudRainbow), b -> {
@@ -54,10 +55,13 @@ public class HudSettingsScreen extends Screen {
             b.setMessage(onOff("Shadow", Config.hudShadow));
         }).dimensions(xl, y + 50, w, h).build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Align: " + (Config.hudRight ? "Right" : "Left")), b -> {
+        alignBtn = ButtonWidget.builder(alignText(), b -> {
+            double left = HudRenderer.lastLeft;
             Config.hudRight = !Config.hudRight;
-            b.setMessage(Text.literal("Align: " + (Config.hudRight ? "Right" : "Left")));
-        }).dimensions(xr, y + 50, w, h).build());
+            Config.hudX = Config.hudRight ? left + HudRenderer.lastW : left;
+            b.setMessage(alignText());
+        }).dimensions(xr, y + 50, w, h).build();
+        addDrawableChild(alignBtn);
 
         addDrawableChild(ButtonWidget.builder(Text.literal("Scale: " + Config.hudScale), b -> {
             int cur = 1;
@@ -67,12 +71,25 @@ public class HudSettingsScreen extends Screen {
         }).dimensions(xl, y + 75, w, h).build());
 
         addDrawableChild(ButtonWidget.builder(Text.literal("Reset position"), b -> {
-            Config.hudX = Config.hudRight ? Math.max(0, width - HudRenderer.lastW - 4) : 4;
-            Config.hudY = 4;
+            Config.hudX = Config.hudRight ? width - HudRenderer.MARGIN : HudRenderer.MARGIN;
+            Config.hudY = HudRenderer.MARGIN;
         }).dimensions(xr, y + 75, w, h).build());
 
         addDrawableChild(ButtonWidget.builder(Text.literal("Done"), b -> close())
                 .dimensions(width / 2 - 75, y + 105, w, h).build());
+    }
+
+    private static Text modeText() {
+        String n = switch (Config.hudColorMode) {
+            case 1 -> "Per-module";
+            case 2 -> "Ban risk";
+            default -> "Single color";
+        };
+        return Text.literal("Colors: " + n);
+    }
+
+    private static Text alignText() {
+        return Text.literal("Align: " + (Config.hudRight ? "Right" : "Left"));
     }
 
     private Text onOff(String name, boolean on) {
@@ -94,7 +111,7 @@ public class HudSettingsScreen extends Screen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (super.mouseClicked(mx, my, button)) return true;
-        if (button == 0 && mx >= Config.hudX && mx <= Config.hudX + HudRenderer.lastW
+        if (button == 0 && mx >= HudRenderer.lastLeft && mx <= HudRenderer.lastLeft + HudRenderer.lastW
                 && my >= Config.hudY && my <= Config.hudY + HudRenderer.lastH) {
             dragging = true;
             return true;
@@ -105,8 +122,10 @@ public class HudSettingsScreen extends Screen {
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
         if (dragging && button == 0) {
-            Config.hudX = Math.max(0, Math.min(width - 10, Config.hudX + dx));
-            Config.hudY = Math.max(0, Math.min(height - 10, Config.hudY + dy));
+            double lo = HudRenderer.MARGIN + (Config.hudRight ? HudRenderer.lastW : 0);
+            double hi = width - HudRenderer.MARGIN - (Config.hudRight ? 0 : HudRenderer.lastW);
+            Config.hudX = Math.max(lo, Math.min(hi, Config.hudX + dx));
+            Config.hudY = Math.max(HudRenderer.MARGIN, Math.min(height - HudRenderer.lastH - HudRenderer.MARGIN, Config.hudY + dy));
             return true;
         }
         return super.mouseDragged(mx, my, button, dx, dy);
@@ -114,6 +133,16 @@ public class HudSettingsScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
+        if (dragging) {
+            // po przeciagnieciu: po prawej polowie ekranu lista sie wyrownuje do prawej krawedzi, po lewej do lewej
+            double left = HudRenderer.lastLeft;
+            boolean onRight = left + HudRenderer.lastW / 2.0 > width / 2.0;
+            if (onRight != Config.hudRight) {
+                Config.hudRight = onRight;
+                Config.hudX = onRight ? left + HudRenderer.lastW : left;
+                if (alignBtn != null) alignBtn.setMessage(alignText());
+            }
+        }
         dragging = false;
         return super.mouseReleased(mx, my, button);
     }

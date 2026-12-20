@@ -11,7 +11,9 @@ import java.util.Comparator;
 import java.util.List;
 
 public class HudRenderer {
+    public static final int MARGIN = 2; // maly odstep od krawedzi ekranu (px)
     public static int lastW = 60, lastH = 10;
+    public static double lastLeft = 4;   // lewa krawedz listy po przeliczeniu
 
     public static void render(DrawContext ctx, RenderTickCounter tc) {
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -40,8 +42,16 @@ public class HudRenderer {
         lastW = Math.max(10, (int) (maxW * Config.hudScale));
         lastH = Math.max(10, (int) (names.size() * 10 * Config.hudScale));
 
+        // hudX = lewa krawedz (wyrownanie do lewej) albo PRAWA krawedz (wyrownanie do prawej)
+        int sw = mc.getWindow().getScaledWidth();
+        int sh = mc.getWindow().getScaledHeight();
+        double left = Config.hudRight ? Config.hudX - lastW : Config.hudX;
+        left = Math.max(MARGIN, Math.min(sw - lastW - MARGIN, left));
+        double top = Math.max(MARGIN, Math.min(sh - lastH - MARGIN, Config.hudY));
+        lastLeft = left;
+
         ctx.getMatrices().push();
-        ctx.getMatrices().translate((float) Config.hudX, (float) Config.hudY, 0f);
+        ctx.getMatrices().translate((float) left, (float) top, 0f);
         ctx.getMatrices().scale(Config.hudScale, Config.hudScale, 1f);
         for (int i = 0; i < names.size(); i++) {
             String n = names.get(i);
@@ -49,8 +59,10 @@ public class HudRenderer {
             if (Config.hudRainbow) {
                 float hue = ((System.currentTimeMillis() / 20 + i * 12) % 360) / 360f;
                 color = 0xFF000000 | MathHelper.hsvToRgb(hue, 0.7f, 1f);
-            } else if (Config.hudPerModule) {
+            } else if (Config.hudColorMode == 1) {
                 color = 0xFF000000 | Config.moduleColor(n);
+            } else if (Config.hudColorMode == 2) {
+                color = 0xFF000000 | Config.banColor(n);
             } else {
                 color = 0xFF000000 | Config.hudColor;
             }

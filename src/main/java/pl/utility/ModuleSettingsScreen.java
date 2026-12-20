@@ -48,6 +48,10 @@ public class ModuleSettingsScreen extends Screen {
         });
     }
 
+    private void styleBtn(java.util.function.BooleanSupplier get, java.util.function.Consumer<Boolean> set) {
+        btn(() -> Text.literal("Style: " + (get.getAsBoolean() ? "3D box" : "2D box")), () -> set.accept(!get.getAsBoolean()));
+    }
+
     private static int paletteIndex(int rgb) {
         for (int i = 0; i < Config.PALETTE.length; i++) if (Config.PALETTE[i] == rgb) return i;
         return 0;
@@ -67,10 +71,12 @@ public class ModuleSettingsScreen extends Screen {
                         () -> Config.tracersThickness = Config.tracersThickness % 5 + 1);
             }
             case "ESP Player" -> {
+                styleBtn(() -> Config.espPlayer3d, v -> Config.espPlayer3d = v);
                 colorBtn(() -> Config.espPlayerColor, v -> Config.espPlayerColor = v);
                 alphaBtn(() -> Config.espPlayerAlpha, v -> Config.espPlayerAlpha = v);
             }
             case "ESP Item" -> {
+                styleBtn(() -> Config.espItem3d, v -> Config.espItem3d = v);
                 colorBtn(() -> Config.espItemColor, v -> Config.espItemColor = v);
                 alphaBtn(() -> Config.espItemAlpha, v -> Config.espItemAlpha = v);
             }

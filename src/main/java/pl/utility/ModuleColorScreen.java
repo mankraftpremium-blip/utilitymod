@@ -11,6 +11,12 @@ import java.util.List;
 public class ModuleColorScreen extends Screen {
     private final Screen parent;
     private final List<ButtonWidget> buttons = new ArrayList<>();
+    private int allIdx = 0;
+
+    private Text allLabel() {
+        int c = Config.PALETTE[allIdx];
+        return Text.literal("All modules: " + Config.PALETTE_NAMES[allIdx]).styled(s -> s.withColor(c));
+    }
 
     public ModuleColorScreen(Screen parent) {
         super(Text.literal("Module colors"));
@@ -50,6 +56,16 @@ public class ModuleColorScreen extends Screen {
             addDrawableChild(b);
         }
         int rows = (Config.MODULES.length + 1) / 2;
+        // jeden kolor dla wszystkich modulow naraz
+        int allX = width / 2 - 155 + (Config.MODULES.length % 2) * 160;
+        int allY = top + (Config.MODULES.length / 2) * 25;
+        addDrawableChild(ButtonWidget.builder(allLabel(), b -> {
+            allIdx = (allIdx + 1) % Config.PALETTE.length;
+            for (String m : Config.MODULES) Config.moduleColors.put(m, Config.PALETTE[allIdx]);
+            for (int i = 0; i < buttons.size(); i++) buttons.get(i).setMessage(label(Config.MODULES[i]));
+            b.setMessage(allLabel());
+        }).dimensions(allX, allY, 150, 20).build());
+        if (Config.MODULES.length % 2 == 0) rows++;
         addDrawableChild(ButtonWidget.builder(Text.literal("Done"), b -> close())
                 .dimensions(width / 2 - 75, top + rows * 25 + 5, 150, 20).build());
     }

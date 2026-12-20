@@ -44,7 +44,12 @@ public class MenuScreen extends Screen {
                 Config.set(id, !Config.isOn(id));
                 b.setMessage(label(id));
             }).dimensions(x, y, 150, 20).build();
-            String tip = (HAS_SETTINGS.contains(id) ? "Prawy klik = ustawienia\n" : "") + "Srodkowy klik = bind";
+            String risk = switch (Config.banRisk(id)) {
+                case 2 -> "wykrywalne";
+                case 1 -> "ryzykowne";
+                default -> "niewykrywalne";
+            };
+            String tip = (HAS_SETTINGS.contains(id) ? "Prawy klik = ustawienia\n" : "") + "Srodkowy klik = bind\nBan: " + risk;
             btn.setTooltip(Tooltip.of(Text.literal(tip)));
             addDrawableChild(btn);
             entries.add(new Entry(id, btn));
@@ -53,7 +58,12 @@ public class MenuScreen extends Screen {
 
     private Text label(String id) {
         String disp = id.equals("PearlTrajectory") ? "Pearl Trajectory" : id;
-        MutableText t = Text.literal(disp + ": " + (Config.isOn(id) ? "\u00a7aON" : "\u00a7cOFF"));
+        String dot = switch (Config.banRisk(id)) {
+            case 2 -> "\u00a7c";
+            case 1 -> "\u00a7e";
+            default -> "\u00a7a";
+        };
+        MutableText t = Text.literal(dot + "\u25A0 \u00a7r" + disp + ": " + (Config.isOn(id) ? "\u00a7aON" : "\u00a7cOFF"));
         Integer k = Keybinds.binds.get(id);
         if (k != null) t.append(Text.literal(" \u00a77[" + Keybinds.keyName(k) + "]"));
         return t;

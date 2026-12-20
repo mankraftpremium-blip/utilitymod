@@ -9,6 +9,7 @@ import net.minecraft.util.math.Vec3d;
 public class Freecam {
     public static boolean active = false;
     private static Vec3d pos = Vec3d.ZERO, prev = Vec3d.ZERO;
+    private static boolean hanging = false, hadNoGravity = false;
 
     public static Vec3d lerped(float td) {
         return prev.lerp(pos, td);
@@ -17,6 +18,7 @@ public class Freecam {
     public static void tick(MinecraftClient mc) {
         if (mc.player == null) {
             active = false;
+            hanging = false;
             return;
         }
         if (Config.freecam && !active) {
@@ -27,6 +29,21 @@ public class Freecam {
         } else if (!Config.freecam && active) {
             active = false;
         }
+
+        // CancelMove: postac wisi w miejscu (bez grawitacji i bez ruchu) dopoki kamera lata
+        boolean wantHang = active && Config.freecamCancelMove;
+        if (wantHang) {
+            if (!hanging) {
+                hadNoGravity = mc.player.hasNoGravity();
+                hanging = true;
+            }
+            mc.player.setNoGravity(true);
+            mc.player.setVelocity(Vec3d.ZERO);
+        } else if (hanging) {
+            mc.player.setNoGravity(hadNoGravity);
+            hanging = false;
+        }
+
         if (!active) return;
 
         prev = pos;
