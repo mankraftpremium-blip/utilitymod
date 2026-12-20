@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "pl.utility.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["EntityMixin", "ClientPlayerMixin", "EntityRendererMixin", "MinecraftClientMixin", "LivingEntityMixin", "CameraMixin", "KeyboardInputMixin", "PlayerChamsMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
