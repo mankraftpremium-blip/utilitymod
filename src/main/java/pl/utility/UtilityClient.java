@@ -25,6 +25,7 @@ public class UtilityClient implements ClientModInitializer {
             while (menuKey.wasPressed()) {
                 if (client.currentScreen == null) client.setScreen(new MenuScreen());
             }
+            Keybinds.tick(client);
             fullbrightTick(client);
             Freecam.tick(client);
             LogoutSpots.tick(client);

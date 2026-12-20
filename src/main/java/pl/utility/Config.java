@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class Config {
-    public static boolean nametags = false; // nieuzywane
+    public static boolean nametags = false;
     public static boolean tracers = false;
     public static boolean noPush = false;
     public static boolean fullbright = false;
@@ -24,6 +24,14 @@ public class Config {
     public static float hudScale = 1.0f;
     public static boolean hudPerModule = true;  // kazdy modul ma swoj kolor
     public static boolean hudRight = false;     // wyrownanie do prawej
+    // ustawienia modulow (prawy klik w menu)
+    public static int tracersColor = 0xFFFFFF;
+    public static int tracersThickness = 1;
+    public static int espPlayerColor = 0xFF5555;
+    public static int espPlayerAlpha = 35;   // % krycia wypelnienia
+    public static int espItemColor = 0xFFFF55;
+    public static int espItemAlpha = 35;
+    public static int fastPlaceCooldown = 0; // opoznienie miedzy uzyciami w tickach (0-4, vanilla = 4)
     public static boolean sprint = false;
     public static boolean fastPlace = false;
     public static boolean noJumpDelay = false;
@@ -33,7 +41,7 @@ public class Config {
 
     public static final String[] MODULES = {
             "Fullbright", "Tracers", "NoPush", "Chams", "ESP Player", "ESP Item",
-            "LogoutSpots", "PearlTrajectory", "Freecam", "Sprint", "FastPlace", "NoJumpDelay"
+            "LogoutSpots", "PearlTrajectory", "Nametags", "Freecam", "Sprint", "FastPlace", "NoJumpDelay"
     };
 
     // kolor kazdego modulu na HUD (domyslnie rozne kolory z palety, bez bialego)
@@ -63,7 +71,29 @@ public class Config {
             case "Sprint" -> sprint;
             case "FastPlace" -> fastPlace;
             case "NoJumpDelay" -> noJumpDelay;
+            case "Nametags" -> nametags;
+            case "HUD" -> hud;
             default -> false;
         };
+    }
+
+    public static void set(String name, boolean v) {
+        switch (name) {
+            case "Fullbright" -> fullbright = v;
+            case "Tracers" -> tracers = v;
+            case "NoPush" -> noPush = v;
+            case "Chams" -> chams = v;
+            case "ESP Player" -> espPlayer = v;
+            case "ESP Item" -> espItem = v;
+            case "LogoutSpots" -> logoutSpots = v;
+            case "PearlTrajectory" -> pearlTraj = v;
+            case "Freecam" -> freecam = v;
+            case "Sprint" -> sprint = v;
+            case "FastPlace" -> fastPlace = v;
+            case "NoJumpDelay" -> noJumpDelay = v;
+            case "Nametags" -> nametags = v;
+            case "HUD" -> hud = v;
+            default -> { }
+        }
     }
 }

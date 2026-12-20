@@ -9,6 +9,7 @@ import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.item.Items;
@@ -42,7 +43,7 @@ public class Overlay {
 
     /** Zapisuje dane kamery z renderu swiata (uzywane do rzutowania na ekran). */
     public static void capture(WorldRenderContext ctx) {
-        if (!Config.tracers && !Config.nametags && !Config.espPlayer && !Config.logoutSpots && !Config.pearlTraj) {
+        if (!Config.tracers && !Config.nametags && !Config.espPlayer && !Config.espItem && !Config.logoutSpots && !Config.pearlTraj) {
             ready = false;
             return;
         }
@@ -103,25 +104,23 @@ public class Overlay {
                     tx = cx + s[2] / len * 3000;
                     ty = cy - s[3] / len * 3000;
                 }
-                drawLine(ctx, cx, cy, tx, ty);
+                drawLine(ctx, cx, cy, tx, ty, 0xFF000000 | Config.tracersColor, Config.tracersThickness);
             }
         }
 
         if (Config.espPlayer) {
             for (PlayerEntity p : players) {
                 Vec3d off = p.getLerpedPos(tickDelta).subtract(p.getPos());
-                Box b = p.getBoundingBox().offset(off);
-                double minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-                boolean ok = true;
-                for (int i = 0; i < 8 && ok; i++) {
-                    Vec3d c = new Vec3d((i & 1) == 0 ? b.minX : b.maxX, (i & 2) == 0 ? b.minY : b.maxY, (i & 4) == 0 ? b.minZ : b.maxZ);
-                    double[] s = project(c, sw, sh);
-                    if (s[4] != 1) { ok = false; break; }
-                    minX = Math.min(minX, s[0]); maxX = Math.max(maxX, s[0]);
-                    minY = Math.min(minY, s[1]); maxY = Math.max(maxY, s[1]);
+                boxEsp(ctx, p.getBoundingBox().offset(off), sw, sh, Config.espPlayerColor, Config.espPlayerAlpha, 0);
+            }
+        }
+
+        if (Config.espItem) {
+            for (Entity e : mc.world.getEntities()) {
+                if (e instanceof ItemEntity ie && ie.squaredDistanceTo(mc.player) < 128 * 128) {
+                    Vec3d off = ie.getLerpedPos(tickDelta).subtract(ie.getPos());
+                    boxEsp(ctx, ie.getBoundingBox().offset(off), sw, sh, Config.espItemColor, Config.espItemAlpha, 6);
                 }
-                if (!ok) continue;
-                ctx.drawBorder((int) minX, (int) minY, (int) (maxX - minX), (int) (maxY - minY), 0xFFFF5555);
             }
         }
 
@@ -149,11 +148,13 @@ public class Overlay {
                 Vec3d start = mc.player.getCameraPosVec(tickDelta).subtract(0, 0.1, 0);
                 Vec3d pv = mc.player.getVelocity();
                 Vec3d vel = dir.multiply(1.5).add(pv.x, mc.player.isOnGround() ? 0 : pv.y, pv.z);
-                drawPath(ctx, simulate(mc, start, vel), sw, sh, 0xFF55FFFF);
+                drawPath(ctx, mc, simulate(mc, start, vel), sw, sh, 0xFF55FFFF, mc.player.getName().getString());
             }
             for (Entity e : mc.world.getEntities()) {
-                if (e instanceof EnderPearlEntity) {
-                    drawPath(ctx, simulate(mc, e.getPos(), e.getVelocity()), sw, sh, 0xFFFF55FF);
+                if (e instanceof EnderPearlEntity pearl) {
+                    Entity owner = pearl.getOwner();
+                    String nick = owner != null ? owner.getName().getString() : null;
+                    drawPath(ctx, mc, simulate(mc, e.getPos(), e.getVelocity()), sw, sh, 0xFFFF55FF, nick);
                 }
             }
         }
@@ -192,19 +193,54 @@ public class Overlay {
         return pts;
     }
 
-    private static void drawPath(DrawContext ctx, java.util.List<Vec3d> pts, int sw, int sh, int color) {
+    /** Gladka linia trajektorii + marker miejsca ladowania z nickiem gracza i czasem lotu. */
+    private static void drawPath(DrawContext ctx, MinecraftClient mc, java.util.List<Vec3d> pts,
+                                 int sw, int sh, int color, String nick) {
         double[] prev = null;
         for (Vec3d pt : pts) {
             double[] s = project(pt, sw, sh);
-            if (prev != null && prev[4] == 1 && s[4] == 1) drawLine(ctx, prev[0], prev[1], s[0], s[1], color);
+            if (prev != null && prev[4] == 1 && s[4] == 1) drawLine(ctx, prev[0], prev[1], s[0], s[1], color, 2);
             prev = s;
         }
-        if (prev != null && prev[4] == 1) {
-            ctx.fill((int) prev[0] - 2, (int) prev[1] - 2, (int) prev[0] + 3, (int) prev[1] + 3, color);
-        }
+        if (prev == null || prev[4] != 1) return;
+
+        int ex = (int) prev[0], ey = (int) prev[1];
+        // marker miejsca ladowania
+        ctx.fill(ex - 3, ey - 3, ex + 4, ey + 4, 0xFF000000);
+        ctx.fill(ex - 2, ey - 2, ex + 3, ey + 3, color);
+
+        // czas lotu do miejsca ladowania (1 tick = 0.05 s)
+        double sec = Math.max(0, pts.size() - 1) / 20.0;
+        String label = (nick != null ? nick + "  " : "") + String.format(java.util.Locale.ROOT, "%.1fs", sec);
+        TextRenderer tr = mc.textRenderer;
+        int tw = tr.getWidth(label);
+        ctx.fill(ex - tw / 2 - 3, ey - 17, ex + tw / 2 + 3, ey - 6, 0x90000000);
+        ctx.drawTextWithShadow(tr, label, ex - tw / 2, ey - 15, 0xFF000000 | (color & 0xFFFFFF));
     }
 
     private static void drawLine(DrawContext ctx, double x1, double y1, double x2, double y2, int color) {
+        drawLine(ctx, x1, y1, x2, y2, color, 1);
+    }
+
+    /** Wypelniony prostokat (ESP) obejmujacy rzutowany box; minSize = minimalny rozmiar w px. */
+    private static void boxEsp(DrawContext ctx, Box b, int sw, int sh, int rgb, int alphaPct, int minSize) {
+        double minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+        for (int i = 0; i < 8; i++) {
+            Vec3d c = new Vec3d((i & 1) == 0 ? b.minX : b.maxX, (i & 2) == 0 ? b.minY : b.maxY, (i & 4) == 0 ? b.minZ : b.maxZ);
+            double[] s = project(c, sw, sh);
+            if (s[4] != 1) return;
+            minX = Math.min(minX, s[0]); maxX = Math.max(maxX, s[0]);
+            minY = Math.min(minY, s[1]); maxY = Math.max(maxY, s[1]);
+        }
+        int x1 = (int) minX, y1 = (int) minY, x2 = (int) maxX, y2 = (int) maxY;
+        if (x2 - x1 < minSize) { int cx = (x1 + x2) / 2; x1 = cx - minSize / 2; x2 = cx + minSize / 2; }
+        if (y2 - y1 < minSize) { int cy = (y1 + y2) / 2; y1 = cy - minSize / 2; y2 = cy + minSize / 2; }
+        int fill = ((alphaPct * 255 / 100) << 24) | (rgb & 0xFFFFFF);
+        ctx.fill(x1, y1, x2, y2, fill);
+        ctx.drawBorder(x1, y1, x2 - x1, y2 - y1, 0xFF000000 | (rgb & 0xFFFFFF));
+    }
+
+    private static void drawLine(DrawContext ctx, double x1, double y1, double x2, double y2, int color, int thickness) {
         double dx = x2 - x1, dy = y2 - y1;
         float len = (float) Math.hypot(dx, dy);
         if (len < 1f) return;
@@ -212,8 +248,8 @@ public class Overlay {
         m.push();
         m.translate(x1, y1, 0);
         m.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.atan2(dy, dx)));
-        m.scale(1f, 0.5f, 1f);
-        ctx.fill(0, -1, (int) len, 1, color);
+        m.scale(1f, thickness * 0.5f, 1f);
+        ctx.fill(0, -1, (int) Math.ceil(len) + 1, 1, color);
         m.pop();
     }
 

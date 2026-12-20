@@ -12,8 +12,12 @@ import pl.utility.Config;
 public class MinecraftClientMixin {
     @Shadow private int itemUseCooldown;
 
-    @Inject(method = "doItemUse", at = @At("HEAD"))
+    // doItemUse ustawia cooldown na 4, wiec skracamy go na poczatku nastepnego ticka
+    @Inject(method = "tick", at = @At("HEAD"))
     private void utility$fastPlace(CallbackInfo ci) {
-        if (Config.fastPlace) itemUseCooldown = 0;
+        if (Config.fastPlace) {
+            int delay = Math.max(0, Math.min(4, Config.fastPlaceCooldown));
+            if (itemUseCooldown > delay) itemUseCooldown = delay;
+        }
     }
 }

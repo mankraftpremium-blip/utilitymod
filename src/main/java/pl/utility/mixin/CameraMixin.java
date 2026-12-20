@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import pl.utility.Freecam;
 
 @Mixin(Camera.class)
@@ -19,5 +20,11 @@ public abstract class CameraMixin {
     @Inject(method = "update", at = @At("TAIL"))
     private void utility$freecam(BlockView area, Entity focused, boolean third, boolean inverse, float td, CallbackInfo ci) {
         if (Freecam.active) setPos(Freecam.lerped(td));
+    }
+
+    // w freecamie widac wlasnego gracza (kamera "trzecioosobowa")
+    @Inject(method = "isThirdPerson", at = @At("HEAD"), cancellable = true, require = 0)
+    private void utility$showSelf(CallbackInfoReturnable<Boolean> cir) {
+        if (Freecam.active) cir.setReturnValue(true);
     }
 }
