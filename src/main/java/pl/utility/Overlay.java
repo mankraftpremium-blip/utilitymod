@@ -8,12 +8,18 @@ import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
+import net.minecraft.item.Items;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.world.RaycastContext;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
@@ -36,7 +42,7 @@ public class Overlay {
 
     /** Zapisuje dane kamery z renderu swiata (uzywane do rzutowania na ekran). */
     public static void capture(WorldRenderContext ctx) {
-        if (!Config.tracers && !Config.nametags) {
+        if (!Config.tracers && !Config.nametags && !Config.espPlayer && !Config.logoutSpots && !Config.pearlTraj) {
             ready = false;
             return;
         }
@@ -101,6 +107,57 @@ public class Overlay {
             }
         }
 
+        if (Config.espPlayer) {
+            for (PlayerEntity p : players) {
+                Vec3d off = p.getLerpedPos(tickDelta).subtract(p.getPos());
+                Box b = p.getBoundingBox().offset(off);
+                double minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+                boolean ok = true;
+                for (int i = 0; i < 8 && ok; i++) {
+                    Vec3d c = new Vec3d((i & 1) == 0 ? b.minX : b.maxX, (i & 2) == 0 ? b.minY : b.maxY, (i & 4) == 0 ? b.minZ : b.maxZ);
+                    double[] s = project(c, sw, sh);
+                    if (s[4] != 1) { ok = false; break; }
+                    minX = Math.min(minX, s[0]); maxX = Math.max(maxX, s[0]);
+                    minY = Math.min(minY, s[1]); maxY = Math.max(maxY, s[1]);
+                }
+                if (!ok) continue;
+                ctx.drawBorder((int) minX, (int) minY, (int) (maxX - minX), (int) (maxY - minY), 0xFFFF5555);
+            }
+        }
+
+        if (Config.logoutSpots) {
+            for (LogoutSpots.Spot sp : LogoutSpots.spots.values()) {
+                Box b = sp.box();
+                double minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+                boolean ok = true;
+                for (int i = 0; i < 8 && ok; i++) {
+                    Vec3d c = new Vec3d((i & 1) == 0 ? b.minX : b.maxX, (i & 2) == 0 ? b.minY : b.maxY, (i & 4) == 0 ? b.minZ : b.maxZ);
+                    double[] s = project(c, sw, sh);
+                    if (s[4] != 1) { ok = false; break; }
+                    minX = Math.min(minX, s[0]); maxX = Math.max(maxX, s[0]);
+                    minY = Math.min(minY, s[1]); maxY = Math.max(maxY, s[1]);
+                }
+                if (!ok) continue;
+                ctx.drawBorder((int) minX, (int) minY, (int) (maxX - minX), (int) (maxY - minY), 0xFFFFAA00);
+                ctx.drawTextWithShadow(mc.textRenderer, sp.name() + " (logout)", (int) minX, (int) minY - 10, 0xFFFFAA00);
+            }
+        }
+
+        if (Config.pearlTraj) {
+            if (mc.player.getMainHandStack().isOf(Items.ENDER_PEARL) || mc.player.getOffHandStack().isOf(Items.ENDER_PEARL)) {
+                Vec3d dir = mc.player.getRotationVec(tickDelta);
+                Vec3d start = mc.player.getCameraPosVec(tickDelta).subtract(0, 0.1, 0);
+                Vec3d pv = mc.player.getVelocity();
+                Vec3d vel = dir.multiply(1.5).add(pv.x, mc.player.isOnGround() ? 0 : pv.y, pv.z);
+                drawPath(ctx, simulate(mc, start, vel), sw, sh, 0xFF55FFFF);
+            }
+            for (Entity e : mc.world.getEntities()) {
+                if (e instanceof EnderPearlEntity) {
+                    drawPath(ctx, simulate(mc, e.getPos(), e.getVelocity()), sw, sh, 0xFFFF55FF);
+                }
+            }
+        }
+
         if (Config.nametags) {
             players.sort(Comparator.comparingDouble((PlayerEntity p) -> mc.player.squaredDistanceTo(p)).reversed());
             for (PlayerEntity p : players) {
@@ -113,6 +170,41 @@ public class Overlay {
     }
 
     private static void drawLine(DrawContext ctx, double x1, double y1, double x2, double y2) {
+        drawLine(ctx, x1, y1, x2, y2, 0xFFFFFFFF);
+    }
+
+    private static java.util.List<Vec3d> simulate(MinecraftClient mc, Vec3d p, Vec3d v) {
+        java.util.List<Vec3d> pts = new ArrayList<>();
+        pts.add(p);
+        for (int i = 0; i < 150; i++) {
+            Vec3d n = p.add(v);
+            HitResult h = mc.world.raycast(new RaycastContext(p, n, RaycastContext.ShapeType.COLLIDER,
+                    RaycastContext.FluidHandling.NONE, mc.player));
+            if (h.getType() != HitResult.Type.MISS) {
+                pts.add(h.getPos());
+                break;
+            }
+            pts.add(n);
+            p = n;
+            v = v.multiply(0.99).add(0, -0.03, 0);
+            if (p.y < mc.world.getBottomY() - 10) break;
+        }
+        return pts;
+    }
+
+    private static void drawPath(DrawContext ctx, java.util.List<Vec3d> pts, int sw, int sh, int color) {
+        double[] prev = null;
+        for (Vec3d pt : pts) {
+            double[] s = project(pt, sw, sh);
+            if (prev != null && prev[4] == 1 && s[4] == 1) drawLine(ctx, prev[0], prev[1], s[0], s[1], color);
+            prev = s;
+        }
+        if (prev != null && prev[4] == 1) {
+            ctx.fill((int) prev[0] - 2, (int) prev[1] - 2, (int) prev[0] + 3, (int) prev[1] + 3, color);
+        }
+    }
+
+    private static void drawLine(DrawContext ctx, double x1, double y1, double x2, double y2, int color) {
         double dx = x2 - x1, dy = y2 - y1;
         float len = (float) Math.hypot(dx, dy);
         if (len < 1f) return;
@@ -120,8 +212,8 @@ public class Overlay {
         m.push();
         m.translate(x1, y1, 0);
         m.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.atan2(dy, dx)));
-        m.scale(1f, 0.75f, 1f);
-        ctx.fill(0, -1, (int) len, 1, 0xFFFFFFFF);
+        m.scale(1f, 0.5f, 1f);
+        ctx.fill(0, -1, (int) len, 1, color);
         m.pop();
     }
 

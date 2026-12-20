@@ -10,35 +10,63 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public class MenuScreen extends Screen {
+    private int idx = 0;
+    private ButtonWidget hudBtn;
+
     public MenuScreen() {
         super(Text.literal("Utility"));
     }
 
     @Override
     protected void init() {
-        int w = 160, h = 20, x = width / 2 - w / 2, y = height / 2 - 35;
-        toggle("Nametags", x, y, w, h, () -> Config.nametags, v -> Config.nametags = v);
-        toggle("Tracers", x, y + 25, w, h, () -> Config.tracers, v -> Config.tracers = v);
-        toggle("NoPush", x, y + 50, w, h, () -> Config.noPush, v -> Config.noPush = v);
+        idx = 0;
+        add("Fullbright", () -> Config.fullbright, v -> Config.fullbright = v);
+        add("Tracers", () -> Config.tracers, v -> Config.tracers = v);
+        add("NoPush", () -> Config.noPush, v -> Config.noPush = v);
+        add("Chams", () -> Config.chams, v -> Config.chams = v);
+        add("ESP Player", () -> Config.espPlayer, v -> Config.espPlayer = v);
+        add("ESP Item", () -> Config.espItem, v -> Config.espItem = v);
+        add("LogoutSpots", () -> Config.logoutSpots, v -> Config.logoutSpots = v);
+        add("Pearl Trajectory", () -> Config.pearlTraj, v -> Config.pearlTraj = v);
+        hudBtn = add("HUD  (prawy klik = ustawienia)", () -> Config.hud, v -> Config.hud = v);
+        add("Sprint", () -> Config.sprint, v -> Config.sprint = v);
+        add("FastPlace", () -> Config.fastPlace, v -> Config.fastPlace = v);
+        add("NoJumpDelay", () -> Config.noJumpDelay, v -> Config.noJumpDelay = v);
+        add("Freecam", () -> Config.freecam, v -> Config.freecam = v);
+        add("Freecam CancelMove", () -> Config.freecamCancelMove, v -> Config.freecamCancelMove = v);
     }
 
-    private void toggle(String name, int x, int y, int w, int h, BooleanSupplier get, Consumer<Boolean> set) {
-        ButtonWidget[] ref = new ButtonWidget[1];
-        ref[0] = ButtonWidget.builder(label(name, get.getAsBoolean()), b -> {
+    private ButtonWidget add(String name, BooleanSupplier get, Consumer<Boolean> set) {
+        int w = 150, h = 20;
+        int col = idx % 2, row = idx / 2;
+        int x = width / 2 - 155 + col * 160;
+        int y = height / 2 - 80 + row * 25;
+        idx++;
+        ButtonWidget btn = ButtonWidget.builder(label(name, get.getAsBoolean()), b -> {
             set.accept(!get.getAsBoolean());
             b.setMessage(label(name, get.getAsBoolean()));
         }).dimensions(x, y, w, h).build();
-        addDrawableChild(ref[0]);
+        addDrawableChild(btn);
+        return btn;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 1 && hudBtn != null && hudBtn.isMouseOver(mouseX, mouseY)) {
+            client.setScreen(new HudSettingsScreen(this));
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     private Text label(String name, boolean on) {
-        return Text.literal(name + ": " + (on ? "\u00a7aON" : "\u00a7cOFF"));
+        return Text.literal(name.replace("  (prawy klik = ustawienia)", "") + ": " + (on ? "\u00a7aON" : "\u00a7cOFF"));
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
-        ctx.drawCenteredTextWithShadow(textRenderer, "Utility", width / 2, height / 2 - 55, 0xFFFFFF);
+        ctx.drawCenteredTextWithShadow(textRenderer, "Utility", width / 2, height / 2 - 100, 0xFFFFFF);
     }
 
     @Override
