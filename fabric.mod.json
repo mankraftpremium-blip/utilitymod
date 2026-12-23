@@ -5,5 +5,5 @@
   "name": "LimeBomba",
   "environment": "client",
   "entrypoints": { "client": ["pl.limebomba.LimeBombaClient"] },
-  "depends": { "minecraft": "1.21.1", "fabricloader": ">=0.16.0", "fabric-api": "*", "java": ">=21" }
+  "depends": { "minecraft": "1.21.4", "fabricloader": ">=0.16.0", "fabric-api": "*", "java": ">=21" }
 }

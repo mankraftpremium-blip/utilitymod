@@ -1,10 +1,10 @@
-plugins { id 'fabric-loom' version '1.7-SNAPSHOT' }
+plugins { id 'fabric-loom' version '1.9-SNAPSHOT' }
 version = '1.0.0'
 group = 'pl.limebomba'
 dependencies {
-    minecraft 'com.mojang:minecraft:1.21.1'
-    mappings 'net.fabricmc:yarn:1.21.1+build.3:v2'
+    minecraft 'com.mojang:minecraft:1.21.4'
+    mappings 'net.fabricmc:yarn:1.21.4+build.8:v2'
     modImplementation 'net.fabricmc:fabric-loader:0.16.10'
-    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.102.0+1.21.1'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.119.2+1.21.4'
 }
 tasks.withType(JavaCompile).configureEach { options.release = 21 }
