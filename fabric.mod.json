@@ -1,16 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "utility",
-  "version": "${version}",
-  "name": "Utility",
-  "description": "Menu (Right Shift): Nametags, Tracers, NoPush",
+  "id": "limebomba",
+  "version": "1.0.0",
+  "name": "LimeBomba",
   "environment": "client",
-  "entrypoints": { "client": ["pl.utility.UtilityClient"] },
-  "mixins": ["utility.mixins.json"],
-  "depends": {
-    "fabricloader": ">=0.16.0",
-    "minecraft": "1.21.4",
-    "java": ">=21",
-    "fabric-api": "*"
-  }
+  "entrypoints": { "client": ["pl.limebomba.LimeBombaClient"] },
+  "depends": { "minecraft": "1.21.1", "fabricloader": ">=0.16.0", "fabric-api": "*", "java": ">=21" }
 }
